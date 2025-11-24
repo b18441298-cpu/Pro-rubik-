@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rubik Pro - Tomy Adista Sanjaya</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4285f4;
+            --danger: #ea4335;
+            --success: #0f9d58;
+            --glass: rgba(20, 20, 20, 0.85);
+            --border: rgba(255, 255, 255, 0.15);
+        }
+
+        body { margin: 0; overflow: hidden; background: radial-gradient(circle at center, #2a2a2a 0%, #111 100%); font-family: 'Poppins', sans-serif; color: white; }
+        #container { width: 100vw; height: 100vh; outline: none; }
+
+        /* --- UI CONTAINER --- */
+        .ui-panel {
+            position: absolute;
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        /* Header Panel (Top Left) */
+        #header-ui {
+            top: 20px;
+            left: 20px;
+            width: 280px;
+        }
+
+        /* Controls Panel (Bottom Center) */
+        #controls-ui {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Typography */
+        h1 { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: 1px; background: linear-gradient(45deg, #fff, #ccc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { font-size: 0.75rem; color: var(--primary); margin-bottom: 15px; font-weight: 500; }
+        .label { font-size: 0.8rem; color: #aaa; margin-bottom: 5px; display: block; text-align: left; }
+
+        /* --- SETTINGS INPUTS --- */
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        
+        select {
+            width: 100%;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 8px;
+            border-radius: 8px;
+            outline: none;
+            font-family: inherit;
+            cursor: pointer;
+        }
+        select:hover { background: rgba(255,255,255,0.15); }
+        option { background: #222; color: white; }
+
+        /* --- BUTTONS --- */
+        .btn-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+        .action-grid { display: flex; gap: 10px; margin-top: 5px; }
+
+        button {
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            color: white;
+            font-family: 'Poppins', sans-serif;
+        }
+        button:active { transform: scale(0.95); }
+        
+        .btn-move { background: #333; border: 1px solid #444; }
+        .btn-move:hover { background: #444; }
+
+        .btn-main { flex: 1; padding: 12px; font-size: 0.9rem; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .btn-scramble { background: var(--primary); }
+        .btn-scramble:hover { background: #3367d6; }
+        
+        .btn-solve { background: var(--success); }
+        .btn-solve:hover { background: #0b8043; }
+        
+        .btn-reset { background: var(--danger); }
+        .btn-reset:hover { background: #c5221f; }
+
+        button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+
+        /* Instructions */
+        .instruction-text {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 10px;
+            line-height: 1.4;
+        }
+
+        /* Status Overlay */
+        #status {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+    </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="status">SOLVING...</div>
+
+    <div id="container"></div>
+
+    <div id="header-ui" class="ui-panel">
+        <h1>RUBIK PRO 3D</h1>
+        <div class="subtitle">By Tomy Adista Sanjaya</div>
+        
+        <div class="settings-grid">
+            <div>
+                <span class="label">Ukuran</span>
+                <select id="sizeSelect" onchange="changeSettings()">
+                    <option value="2">2 x 2 (Pocket)</option>
+                    <option value="3" selected>3 x 3 (Standard)</option>
+                    <option value="4">4 x 4 (Revenge)</option>
+                    <option value="5">5 x 5 (Professor)</option>
+                </select>
+            </div>
+            <div>
+                <span class="label">Tema Warna</span>
+                <select id="themeSelect" onchange="changeSettings()">
+                    <option value="classic" selected>Classic</option>
+                    <option value="neon">Neon Cyber</option>
+                    <option value="pastel">Soft Pastel</option>
+                    <option value="dark">Dark Mode</option>
+                    <option value="gold">Luxury Gold</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="instruction-text">
+            🖱️ <b>Kiri+Geser:</b> Kamera<br>
+            🖐️ <b>Kanan+Geser:</b> Posisi<br>
+            ⌨️ <b>Keyboard:</b> U, D, L, R, F, B
+        </div>
+    </div>
+
+    <div id="controls-ui" class="ui-panel">
+        <div class="btn-grid">
+            <button class="btn-move" onclick="handleInput('L')">L</button>
+            <button class="btn-move" onclick="handleInput('R')">R</button>
+            <button class="btn-move" onclick="handleInput('U')">U</button>
+            <button class="btn-move" onclick="handleInput('D')">D</button>
+            <button class="btn-move" onclick="handleInput('F')">F</button>
+            <button class="btn-move" onclick="handleInput('B')">B</button>
+        </div>
+
+        <div class="action-grid">
+            <button class="btn-main btn-scramble" id="btnScramble" onclick="scrambleCube()">Acak</button>
+            <button class="btn-main btn-solve" id="btnSolve" onclick="solveCube()">Selesaikan</button>
+            <button class="btn-main btn-reset" id="btnReset" onclick="resetGame()">Reset</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+        // --- CONFIGURATION & THEMES ---
+        let dimension = 3;
+        let currentTheme = 'classic';
+        
+        const themes = {
+            classic: { U: 0xFFFFFF, D: 0xFFD500, F: 0x009E60, B: 0x0051BA, R: 0xC41E3A, L: 0xFF5800, Base: 0x111111 },
+            neon:    { U: 0xFFFFFF, D: 0xFFFF00, F: 0x00FF00, B: 0x0000FF, R: 0xFF0000, L: 0xFF00FF, Base: 0x000000 },
+            pastel:  { U: 0xFDFD96, D: 0xAEC6CF, F: 0x77DD77, B: 0xCFCFC4, R: 0xFFB347, L: 0xFF6961, Base: 0x222222 },
+            dark:    { U: 0x888888, D: 0x444444, F: 0x2E8B57, B: 0x4682B4, R: 0xCD5C5C, L: 0xD2691E, Base: 0x000000 },
+            gold:    { U: 0xEEE8AA, D: 0xDAA520, F: 0x111111, B: 0x222222, R: 0xCD853F, L: 0x8B4513, Base: 0x1a1a1a }
+        };
+
+        // --- SETUP SCENE ---
+        const scene = new THREE.Scene();
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(6, 5, 8); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('container').appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        dirLight.position.set(5, 10, 7);
+        scene.add(dirLight);
+        const backLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        backLight.position.set(-5, -5, -5);
+        scene.add(backLight);
+
+        // --- CUBE LOGIC ---
+        let cubes = []; 
+        let moveHistory = []; 
+        let isAnimating = false;
+        let animationSpeed = 300;
+
+        function getColors() { return themes[currentTheme]; }
+
+        function createFullRubik() {
+            // Clear existing
+            cubes.forEach(c => scene.remove(c));
+            cubes = [];
+            moveHistory = [];
+            
+            const colors = getColors();
+            // Adjust scale based on dimension to fit screen
+            const scaleFactor = 3 / Math.max(3, dimension); 
+            const geometry = new RoundedBoxGeometry(0.95 * scaleFactor, 0.95 * scaleFactor, 0.95 * scaleFactor, 4, 0.1 * scaleFactor);
+            
+            const baseMat = new THREE.MeshStandardMaterial({ color: colors.Base, roughness: 0.4, metalness: 0.1 });
+            const offset = (dimension - 1) / 2;
+
+            for(let x=0; x<dimension; x++) {
+                for(let y=0; y<dimension; y++) {
+                    for(let z=0; z<dimension; z++) {
+                        // Determine coordinates centered at 0
+                        const pos_x = x - offset;
+                        const pos_y = y - offset;
+                        const pos_z = z - offset;
+
+                        const materials = [
+                            x === dimension - 1 ? new THREE.MeshStandardMaterial({ color: colors.R }) : baseMat, // Right
+                            x === 0 ? new THREE.MeshStandardMaterial({ color: colors.L }) : baseMat, // Left
+                            y === dimension - 1 ? new THREE.MeshStandardMaterial({ color: colors.U }) : baseMat, // Up
+                            y === 0 ? new THREE.MeshStandardMaterial({ color: colors.D }) : baseMat, // Down
+                            z === dimension - 1 ? new THREE.MeshStandardMaterial({ color: colors.F }) : baseMat, // Front
+                            z === 0 ? new THREE.MeshStandardMaterial({ color: colors.B }) : baseMat, // Back
+                        ];
+
+                        const mesh = new THREE.Mesh(geometry, materials);
+                        mesh.position.set(pos_x * scaleFactor, pos_y * scaleFactor, pos_z * scaleFactor);
+                        // Store original logic position for solving reference if needed (scaled removed for logic)
+                        mesh.userData = { 
+                            isCube: true,
+                            logicX: pos_x, 
+                            logicY: pos_y, 
+                            logicZ: pos_z 
+                        };
+                        scene.add(mesh);
+                        cubes.push(mesh);
+                    }
+                }
+            }
+            
+            // Adjust Camera Zoom based on size
+            camera.position.set(dimension * 1.5 + 2, dimension + 2, dimension * 1.5 + 4);
+            controls.update();
+        }
+
+        // --- ROTATION LOGIC ---
+        function rotateLayer(axis, layerVal, direction, onComplete) {
+            isAnimating = true;
+            const scaleFactor = 3 / Math.max(3, dimension);
+            
+            // Find cubes in the target layer. Because of floating point math, use a small epsilon
+            const epsilon = 0.1;
+            const targetCubes = cubes.filter(c => Math.abs(c.position[axis] - (layerVal * scaleFactor)) < epsilon);
+
+            const pivot = new THREE.Object3D();
+            pivot.rotation.set(0, 0, 0);
+            scene.add(pivot);
+
+            targetCubes.forEach(c => pivot.attach(c));
+
+            const targetRot = Math.PI / 2 * direction * -1;
+            const startTime = Date.now();
+
+            function animateRotation() {
+                const now = Date.now();
+                const progress = Math.min((now - startTime) / animationSpeed, 1);
+                const ease = 1 - Math.pow(1 - progress, 3); 
+                
+                const currentAngle = targetRot * ease;
+                pivot.rotation[axis] = currentAngle;
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateRotation);
+                } else {
+                    pivot.rotation[axis] = targetRot;
+                    pivot.updateMatrixWorld();
+                    
+                    targetCubes.forEach(c => {
+                        scene.attach(c);
+                        // Snap positions to clean numbers to prevent drift
+                        c.position.set(
+                            Math.round(c.position.x / scaleFactor * 10) / 10 * scaleFactor,
+                            Math.round(c.position.y / scaleFactor * 10) / 10 * scaleFactor,
+                            Math.round(c.position.z / scaleFactor * 10) / 10 * scaleFactor
+                        );
+                        // Snap rotations to 90 degrees
+                        c.rotation.set(
+                            Math.round(c.rotation.x / (Math.PI/2)) * (Math.PI/2),
+                            Math.round(c.rotation.y / (Math.PI/2)) * (Math.PI/2),
+                            Math.round(c.rotation.z / (Math.PI/2)) * (Math.PI/2)
+                        );
+                        c.updateMatrix();
+                    });
+                    scene.remove(pivot);
+                    isAnimating = false;
+                    if(onComplete) onComplete();
+                }
+            }
+            animateRotation();
+        }
+
+        function runMove(axis, layer, dir, record = true) {
+            if(isAnimating) return;
+            if(record) moveHistory.push({ axis, layer, dir });
+            rotateLayer(axis, layer, dir);
+        }
+
+        // --- CONTROLLER INTERFACE ---
+        window.handleInput = (move) => {
+            if(isAnimating) return;
+            // Calculate Outer Layer Coordinate based on Dimension
+            const outerLayer = (dimension - 1) / 2;
+            
+            switch(move) {
+                case 'R': runMove('x', outerLayer, 1); break;
+                case 'L': runMove('x', -outerLayer, -1); break;
+                case 'U': runMove('y', outerLayer, 1); break;
+                case 'D': runMove('y', -outerLayer, -1); break;
+                case 'F': runMove('z', outerLayer, 1); break;
+                case 'B': runMove('z', -outerLayer, -1); break;
+            }
+        };
+
+        window.changeSettings = () => {
+            const sizeVal = parseInt(document.getElementById('sizeSelect').value);
+            const themeVal = document.getElementById('themeSelect').value;
+            
+            dimension = sizeVal;
+            currentTheme = themeVal;
+            createFullRubik();
+        };
+
+        // --- GAME LOGIC ---
+        window.scrambleCube = () => {
+            if(isAnimating) return;
+            toggleButtons(false);
+            const moves = ['R', 'L', 'U', 'D', 'F', 'B'];
+            let count = 0;
+            const maxMoves = 15 + (dimension * 2); // More moves for bigger cubes
+            animationSpeed = 100; // Faster for scramble
+
+            function nextMove() {
+                if(count >= maxMoves) {
+                    animationSpeed = 300; // Reset speed
+                    toggleButtons(true);
+                    return;
+                }
+                const randomMove = moves[Math.floor(Math.random() * moves.length)];
+                window.handleInput(randomMove);
+                count++;
+                setTimeout(nextMove, 120);
+            }
+            nextMove();
+        };
+
+        window.solveCube = () => {
+            if(isAnimating || moveHistory.length === 0) return;
+            toggleButtons(false);
+            showStatus(true, "SOLVING...");
+            animationSpeed = 150;
+
+            function executeInverse() {
+                 if(moveHistory.length === 0) {
+                    animationSpeed = 300;
+                    toggleButtons(true);
+                    showStatus(false);
+                    return;
+                }
+                const lastMove = moveHistory.pop();
+                rotateLayer(lastMove.axis, lastMove.layer, -lastMove.dir, () => {
+                    setTimeout(executeInverse, 50);
+                });
+            }
+            executeInverse();
+        };
+
+        window.resetGame = () => {
+            if (isAnimating) return; 
+            createFullRubik();
+            controls.reset();
+        };
+
+        // Helpers
+        function toggleButtons(enable) {
+            const btns = document.querySelectorAll('button, select');
+            btns.forEach(b => b.disabled = !enable);
+        }
+        
+        function showStatus(show, text="") {
+            const el = document.getElementById('status');
+            el.innerText = text;
+            el.style.opacity = show ? 1 : 0;
+        }
+
+        // Keyboard
+        window.addEventListener('keydown', (e) => {
+            if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return; // Biarkan kontrol kamera
+            const key = e.key.toUpperCase();
+            if (['R','L','U','D','F','B'].includes(key)) window.handleInput(key);
+        });
+
+        // Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // Init
+        createFullRubik();
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
